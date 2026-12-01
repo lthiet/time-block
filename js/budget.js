@@ -1,7 +1,7 @@
 // The Budget section: import bank statements, see where the money goes, and find leaks.
 // Transactions and merchant rules sync through their own files in the app's Google Drive folder,
 // with the same per-record store as habits.
-import { createStore } from './journal.js?v=27'; // must match app.js's import, so all share one module
+import { createStore } from './journal.js?v=28'; // must match app.js's import, so all share one module
 import * as B from './budget-logic.js?v=1';
 
 const $ = (sel) => document.querySelector(sel);

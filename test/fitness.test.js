@@ -117,3 +117,40 @@ test('sessionsFromInputs reads time for timed exercises', () => {
   }, '2026-10-27', new Set(['plank']));
   assert.deepEqual(out.map((s) => s.sets), [[{ weight: '', secs: '60' }], [{ weight: '80', reps: '5' }]]);
 });
+
+test('a backup file round-trips and merges like a sync: newest change wins, deletions carry over', async () => {
+  const { makeBackup, readBackup } = await import('../js/fitness-logic.js');
+  const { mergeRecordDocs } = await import('../js/logic.js');
+  const now = Date.now();
+  const gym = { ex: 'bench', date: '2026-11-30', sets: [{ weight: '80', reps: '5' }] };
+  const phone = {
+    programs: { items: [], deleted: {} },
+    sessions: { items: cleanSessions([{ ...gym, updatedAt: now - 1000 }, { ex: 'squat', date: '2026-11-29', sets: [{ weight: '100', reps: '5' }], updatedAt: now - 5000 }]), deleted: { 'row@2026-11-01': now - 2000 } },
+    weighins: { items: cleanWeighins([{ date: '2026-11-30', weight: 79.5, updatedAt: now - 1000 }]), deleted: {} },
+  };
+  const back = readBackup(JSON.stringify(makeBackup(phone, now)));
+  assert.deepEqual(back.sessions.items, phone.sessions.items);
+  assert.deepEqual(back.sessions.deleted, phone.sessions.deleted);
+  assert.deepEqual(back.weighins.items, phone.weighins.items);
+
+  // The signed-in device has an older squat edit and a row the phone deleted.
+  const home = {
+    items: cleanSessions([
+      { ex: 'squat', date: '2026-11-29', sets: [{ weight: '90', reps: '5' }], updatedAt: now - 9000 },
+      { ex: 'row', date: '2026-11-01', sets: [{ weight: '60', reps: '8' }], updatedAt: now - 9000 },
+    ]),
+    deleted: {},
+  };
+  const merged = mergeRecordDocs(home, back.sessions, now);
+  assert.deepEqual(merged.items.map((s) => s.id).sort(), ['bench@2026-11-30', 'squat@2026-11-29']);
+  assert.equal(merged.items.find((s) => s.ex === 'squat').sets[0].weight, '100');
+  // Importing it again changes nothing.
+  assert.deepEqual(mergeRecordDocs(merged, back.sessions, now), merged);
+});
+
+test('readBackup rejects files that are not fitness backups', async () => {
+  const { readBackup } = await import('../js/fitness-logic.js');
+  assert.throws(() => readBackup('not json'), /not JSON/);
+  assert.throws(() => readBackup('{"tasks": []}'), /isn’t a Tracker fitness backup/);
+  assert.deepEqual(readBackup('{"kind":"tracker-fitness","sessions":{"items":[{"date":"x"}],"deleted":{"a":"nope"}}}').sessions, { items: [], deleted: {} });
+});

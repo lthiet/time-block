@@ -10,10 +10,10 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=51">
+  <link rel="stylesheet" href="styles.css?v=52">
   <link rel="stylesheet" href="themes/paper.css?v=22">
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script type="module" src="js/app.js?v=46"></script>
+  <script type="module" src="js/app.js?v=47"></script>
 </head>
 <body>
   <header class="topbar">
@@ -167,6 +167,12 @@
             <button type="button" class="btn" id="fitRawData">Raw data</button>
             <button type="button" class="btn" id="fitImport">Import from Iron Log</button>
           </div>
+          <div class="fit-data-actions">
+            <button type="button" class="btn" id="fitExportFile" title="Save your splits, sessions and weigh-ins to a file, e.g. on a phone that can't sign in to Google">Export to file</button>
+            <button type="button" class="btn" id="fitImportFile" title="Add the sessions from a file exported on another device">Import file</button>
+            <input type="file" id="fitImportFileInput" accept=".json,application/json" hidden>
+          </div>
+          <p class="muted small">Can’t sign in on this device? Log here anyway, then <strong>Export to file</strong> and use <strong>Import file</strong> on a device where you’re signed in. It works the other way too, to bring your splits and history here.</p>
           <div id="fitImportNote" class="muted small" role="status"></div>
         </div>
       </details>

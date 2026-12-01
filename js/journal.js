@@ -122,6 +122,22 @@ export function createStore({ key, file, clean, combine, render }) {
       clearTimeout(st.timer);
       st.timer = setTimeout(sync, SYNC_DEBOUNCE);
     },
+    /** The list and its deletions, as saved to Drive. */
+    snapshot: () => ({ items: st.items, deleted: { ...st.deleted } }),
+    /**
+     * Merge another copy of this list (from a backup file) the way a sync would, then save and queue a sync.
+     * Returns how many records were new here or changed.
+     */
+    merge(other) {
+      const before = new Map(st.items.map((x) => [x.id, JSON.stringify(x)]));
+      const merged = L.mergeRecordDocs(doc(), { items: clean(other?.items), deleted: isObj(other?.deleted) ? other.deleted : {} }, Date.now(), combine);
+      st.items = merged.items;
+      st.deleted = merged.deleted;
+      saveLocal();
+      clearTimeout(st.timer);
+      st.timer = setTimeout(sync, SYNC_DEBOUNCE);
+      return st.items.filter((x) => before.get(x.id) !== JSON.stringify(x)).length;
+    },
     sync,
   };
 }
