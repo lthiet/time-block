@@ -897,6 +897,7 @@ body.task-dragging, body.task-dragging * { cursor: grabbing !important; user-sel
 .fit-tabs { display: none; }
 .fit-sub { font: 11px var(--font); text-transform: none; letter-spacing: 0; text-shadow: none; }
 .fit-data-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.fit-data-actions + .fit-data-actions { margin-top: 6px; }
 .fit-programs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
 .fit-programs .fit-edit { margin-left: auto; border-style: dashed; }
 .fit-card { background: var(--surface-solid); border: var(--bw-sm) solid var(--border); border-radius: var(--radius-sm); padding: 8px; margin-bottom: 8px; }

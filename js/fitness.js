@@ -2,8 +2,8 @@
 // Programs, sessions and weigh-ins sync through their own files in the app's Google Drive folder,
 // with the same per-record store as habits.
 import { IRON_LOG_FIREBASE } from '../config.js';
-import { createStore } from './journal.js?v=27'; // must match app.js's import, so both share one module
-import * as F from './fitness-logic.js?v=4';
+import { createStore } from './journal.js?v=28'; // must match app.js's import, so both share one module
+import * as F from './fitness-logic.js?v=5';
 
 const $ = (sel) => document.querySelector(sel);
 const SECTION_KEY = 'tb.section';
@@ -769,6 +769,53 @@ async function importIronLog() {
   }
 }
 
+// ---------------------------------------------------------------- backup file (devices that can't sign in)
+
+/** Save Fitness data to a file: the share sheet where there is one (phones), otherwise a download. */
+async function exportBackup() {
+  const now = Date.now();
+  const data = F.makeBackup({ programs: programs.snapshot(), sessions: sessions.snapshot(), weighins: weighins.snapshot() }, now);
+  const name = `tracker-fitness-${deps.todayStr()}.json`;
+  const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
+  const { plural } = deps;
+  const what = `${plural(sessions.items.length, 'session')} and ${plural(weighins.items.length, 'weigh-in')}`;
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: name });
+      flashNote(`Shared ${what}. Open “Import file” on your other device to add them.`, { sticky: true });
+      return;
+    } catch (e) {
+      if (e.name === 'AbortError') return; // closed the share sheet
+      // Sharing failed for another reason: fall back to a download.
+    }
+  }
+  const url = URL.createObjectURL(file);
+  const a = deps.h('a', { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  flashNote(`Saved ${what} as ${name}. Open “Import file” on your other device to add them.`, { sticky: true });
+}
+
+async function importBackup(file) {
+  if (!file) return;
+  try {
+    const src = F.readBackup(await file.text());
+    const prog = programs.merge(src.programs);
+    const ses = sessions.merge(src.sessions);
+    const wts = weighins.merge(src.weighins);
+    if (!sortedPrograms().some((p) => p.id === ui.activeId)) pickToday();
+    render();
+    const { plural } = deps;
+    flashNote(ses + wts + prog
+      ? `Imported ${plural(ses, 'new or changed session')}, ${plural(wts, 'weigh-in')} and ${plural(prog, 'split day')}. Importing the same file again adds nothing.`
+      : 'Nothing new in that file: everything in it is already here.', { sticky: true });
+  } catch (e) {
+    flashNote(`Import failed: ${e.message}`, { sticky: true });
+  }
+}
+
 // ---------------------------------------------------------------- init
 
 function pickToday() {
@@ -810,6 +857,12 @@ export function init(d) {
   $('#fitEditSplits').addEventListener('click', openEditor);
   $('#fitRawData').addEventListener('click', openRawData);
   $('#fitImport').addEventListener('click', importIronLog);
+  $('#fitExportFile').addEventListener('click', exportBackup);
+  $('#fitImportFile').addEventListener('click', () => $('#fitImportFileInput').click());
+  $('#fitImportFileInput').addEventListener('change', (e) => {
+    importBackup(e.target.files[0]);
+    e.target.value = ''; // so picking the same file again still fires
+  });
   $('#fitModal').addEventListener('mousedown', (e) => { if (e.target.id === 'fitModal') closeModal(); });
   $('#fitModal').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeModal(); } });
   // Redraw once the web fonts arrive, since text already drawn on a canvas doesn't update by itself.

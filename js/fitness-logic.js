@@ -239,3 +239,42 @@ export function combineIronLog(a, b) {
     weighins: pick(a.weighins, b.weighins),
   };
 }
+
+// ---------------------------------------------------------------- backup file
+
+/**
+ * Moving Fitness data between devices by file, for a device that can't sign in to Google
+ * (for example a work phone whose admin blocks personal accounts). The file holds each list's
+ * records and deletions, so importing it merges exactly like a Drive sync: newest change wins.
+ */
+export const BACKUP_KIND = 'tracker-fitness';
+const BACKUP_LISTS = { programs: cleanPrograms, sessions: cleanSessions, weighins: cleanWeighins };
+
+function cleanDeleted(d) {
+  const out = {};
+  for (const [id, at] of Object.entries(isObj(d) ? d : {})) if (Number(at) > 0) out[id] = Number(at);
+  return out;
+}
+
+/** `docs` is {programs, sessions, weighins}, each {items, deleted}. */
+export function makeBackup(docs, now) {
+  const out = { kind: BACKUP_KIND, version: 1, exportedAt: now };
+  for (const k of Object.keys(BACKUP_LISTS)) out[k] = { items: docs[k]?.items || [], deleted: docs[k]?.deleted || {} };
+  return out;
+}
+
+/** Parse a backup file's text into cleaned {programs, sessions, weighins}; throws if it isn't one. */
+export function readBackup(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error('That file isn’t a Tracker fitness backup (not JSON).');
+  }
+  if (!isObj(data) || data.kind !== BACKUP_KIND) throw new Error('That file isn’t a Tracker fitness backup.');
+  const out = {};
+  for (const [k, clean] of Object.entries(BACKUP_LISTS)) {
+    out[k] = { items: clean(data[k]?.items), deleted: cleanDeleted(data[k]?.deleted) };
+  }
+  return out;
+}
